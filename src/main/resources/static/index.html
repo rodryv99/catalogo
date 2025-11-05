@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Productos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { color: #333; margin-bottom: 30px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+        .tab { padding: 10px 20px; cursor: pointer; background: #f8f8f8; border: none; border-radius: 4px 4px 0 0; }
+        .tab.active { background: #007bff; color: white; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px; }
+        button:hover { background: #0056b3; }
+        .item { padding: 15px; margin: 10px 0; border: 1px solid #ddd; border-radius: 4px; background: #f9f9f9; }
+        .item h3 { color: #333; margin-bottom: 10px; }
+        .item p { margin: 5px 0; color: #666; }
+        .item button { padding: 5px 10px; margin-right: 5px; font-size: 12px; }
+        .btn-delete { background: #dc3545; }
+        .btn-delete:hover { background: #c82333; }
+        .btn-edit { background: #ffc107; color: #000; }
+        .btn-edit:hover { background: #e0a800; }
+        .btn-cancel { background: #6c757d; }
+        .btn-cancel:hover { background: #5a6268; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sistema de Catálogo - 3 Capas</h1>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('marcas')">Marcas</button>
+            <button class="tab" onclick="showTab('categorias')">Categorías</button>
+            <button class="tab" onclick="showTab('productos')">Productos</button>
+        </div>
+
+        <!-- MARCAS -->
+        <div id="marcas" class="section active">
+            <h2 id="marca-title">Crear Marca</h2>
+            <input type="hidden" id="marca-id">
+            <div class="form-group">
+                <label>Nombre:</label>
+                <input type="text" id="marca-nombre">
+            </div>
+            <div class="form-group">
+                <label>Descripción:</label>
+                <textarea id="marca-desc" rows="3"></textarea>
+            </div>
+            <button onclick="guardarMarca()">Guardar Marca</button>
+            <button class="btn-cancel" onclick="cancelarMarca()" style="display:none" id="marca-cancel">Cancelar</button>
+            <div id="marcas-list"></div>
+        </div>
+
+        <!-- CATEGORÍAS -->
+        <div id="categorias" class="section">
+            <h2 id="categoria-title">Crear Categoría</h2>
+            <input type="hidden" id="cat-id">
+            <div class="form-group">
+                <label>Nombre:</label>
+                <input type="text" id="cat-nombre">
+            </div>
+            <div class="form-group">
+                <label>Descripción:</label>
+                <textarea id="cat-desc" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Categoría Padre (opcional):</label>
+                <select id="cat-padre">
+                    <option value="">Sin padre</option>
+                </select>
+            </div>
+            <button onclick="guardarCategoria()">Guardar Categoría</button>
+            <button class="btn-cancel" onclick="cancelarCategoria()" style="display:none" id="cat-cancel">Cancelar</button>
+            <div id="categorias-list"></div>
+        </div>
+
+        <!-- PRODUCTOS -->
+        <div id="productos" class="section">
+            <h2 id="producto-title">Crear Producto</h2>
+            <input type="hidden" id="prod-id">
+            <div class="form-group">
+                <label>Nombre:</label>
+                <input type="text" id="prod-nombre">
+            </div>
+            <div class="form-group">
+                <label>Descripción:</label>
+                <textarea id="prod-desc" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Precio:</label>
+                <input type="number" id="prod-precio" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>URL Imagen:</label>
+                <input type="text" id="prod-imagen">
+            </div>
+            <div class="form-group">
+                <label>Marca:</label>
+                <select id="prod-marca"></select>
+            </div>
+            <div class="form-group">
+                <label>Categoría:</label>
+                <select id="prod-categoria"></select>
+            </div>
+            <button onclick="guardarProducto()">Guardar Producto</button>
+            <button class="btn-cancel" onclick="cancelarProducto()" style="display:none" id="prod-cancel">Cancelar</button>
+            <div id="productos-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:8081/api';
+
+        function showTab(tab) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+            
+            if(tab === 'marcas') cargarMarcas();
+            if(tab === 'categorias') cargarCategorias();
+            if(tab === 'productos') cargarProductos();
+        }
+
+        // MARCAS
+        async function cargarMarcas() {
+            const res = await fetch(`${API}/marcas`);
+            const marcas = await res.json();
+            const html = marcas.map(m => `
+                <div class="item">
+                    <h3>${m.nombre}</h3>
+                    <p>${m.descripcion || ''}</p>
+                    <button class="btn-edit" onclick="editarMarca(${m.id}, '${m.nombre.replace(/'/g, "\\'")}', '${(m.descripcion || '').replace(/'/g, "\\'")}')">Editar</button>
+                    <button class="btn-delete" onclick="eliminarMarca(${m.id})">Eliminar</button>
+                </div>
+            `).join('');
+            document.getElementById('marcas-list').innerHTML = html;
+        }
+
+        function editarMarca(id, nombre, descripcion) {
+            document.getElementById('marca-id').value = id;
+            document.getElementById('marca-nombre').value = nombre;
+            document.getElementById('marca-desc').value = descripcion;
+            document.getElementById('marca-title').textContent = 'Editar Marca';
+            document.getElementById('marca-cancel').style.display = 'inline-block';
+        }
+
+        function cancelarMarca() {
+            document.getElementById('marca-id').value = '';
+            document.getElementById('marca-nombre').value = '';
+            document.getElementById('marca-desc').value = '';
+            document.getElementById('marca-title').textContent = 'Crear Marca';
+            document.getElementById('marca-cancel').style.display = 'none';
+        }
+
+        async function guardarMarca() {
+            const id = document.getElementById('marca-id').value;
+            const nombre = document.getElementById('marca-nombre').value;
+            const descripcion = document.getElementById('marca-desc').value;
+            
+            const url = id ? `${API}/marcas/${id}` : `${API}/marcas`;
+            const method = id ? 'PUT' : 'POST';
+            
+            await fetch(url, {
+                method: method,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre, descripcion})
+            });
+            
+            cancelarMarca();
+            cargarMarcas();
+        }
+
+        async function eliminarMarca(id) {
+            if(confirm('¿Eliminar esta marca?')) {
+                await fetch(`${API}/marcas/${id}`, {method: 'DELETE'});
+                cargarMarcas();
+            }
+        }
+
+        // CATEGORÍAS
+        async function cargarCategorias() {
+            const res = await fetch(`${API}/categorias`);
+            const categorias = await res.json();
+            
+            const html = categorias.map(c => `
+                <div class="item">
+                    <h3>${c.nombre}</h3>
+                    <p>${c.descripcion || ''}</p>
+                    <p><small>Padre ID: ${c.categoriaPadreId || 'Ninguno'}</small></p>
+                    <button class="btn-edit" onclick='editarCategoria(${JSON.stringify(c)})'>Editar</button>
+                    <button class="btn-delete" onclick="eliminarCategoria(${c.id})">Eliminar</button>
+                </div>
+            `).join('');
+            document.getElementById('categorias-list').innerHTML = html;
+
+            const select = document.getElementById('cat-padre');
+            select.innerHTML = '<option value="">Sin padre</option>' + 
+                categorias.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+        }
+
+        function editarCategoria(categoria) {
+            document.getElementById('cat-id').value = categoria.id;
+            document.getElementById('cat-nombre').value = categoria.nombre;
+            document.getElementById('cat-desc').value = categoria.descripcion || '';
+            document.getElementById('cat-padre').value = categoria.categoriaPadreId || '';
+            document.getElementById('categoria-title').textContent = 'Editar Categoría';
+            document.getElementById('cat-cancel').style.display = 'inline-block';
+        }
+
+        function cancelarCategoria() {
+            document.getElementById('cat-id').value = '';
+            document.getElementById('cat-nombre').value = '';
+            document.getElementById('cat-desc').value = '';
+            document.getElementById('cat-padre').value = '';
+            document.getElementById('categoria-title').textContent = 'Crear Categoría';
+            document.getElementById('cat-cancel').style.display = 'none';
+        }
+
+        async function guardarCategoria() {
+            const id = document.getElementById('cat-id').value;
+            const nombre = document.getElementById('cat-nombre').value;
+            const descripcion = document.getElementById('cat-desc').value;
+            const categoriaPadreId = document.getElementById('cat-padre').value || null;
+            
+            const url = id ? `${API}/categorias/${id}` : `${API}/categorias`;
+            const method = id ? 'PUT' : 'POST';
+            
+            await fetch(url, {
+                method: method,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre, descripcion, categoriaPadreId})
+            });
+            
+            cancelarCategoria();
+            cargarCategorias();
+        }
+
+        async function eliminarCategoria(id) {
+            if(confirm('¿Eliminar esta categoría?')) {
+                await fetch(`${API}/categorias/${id}`, {method: 'DELETE'});
+                cargarCategorias();
+            }
+        }
+
+        // PRODUCTOS
+        async function cargarProductos() {
+            const [productos, marcas, categorias] = await Promise.all([
+                fetch(`${API}/productos`).then(r => r.json()),
+                fetch(`${API}/marcas`).then(r => r.json()),
+                fetch(`${API}/categorias`).then(r => r.json())
+            ]);
+
+            const html = productos.map(p => `
+                <div class="item">
+                    <h3>${p.nombre} - $${p.precio}</h3>
+                    <p>${p.descripcion || ''}</p>
+                    ${p.imagenUrl ? `<img src="${p.imagenUrl}" style="max-width:200px">` : ''}
+                    <p><small>Marca ID: ${p.marcaId} | Categoría ID: ${p.categoriaId}</small></p>
+                    <button class="btn-edit" onclick='editarProducto(${JSON.stringify(p)})'>Editar</button>
+                    <button class="btn-delete" onclick="eliminarProducto(${p.id})">Eliminar</button>
+                </div>
+            `).join('');
+            document.getElementById('productos-list').innerHTML = html;
+
+            document.getElementById('prod-marca').innerHTML = 
+                marcas.map(m => `<option value="${m.id}">${m.nombre}</option>`).join('');
+            document.getElementById('prod-categoria').innerHTML = 
+                categorias.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+        }
+
+        function editarProducto(producto) {
+            document.getElementById('prod-id').value = producto.id;
+            document.getElementById('prod-nombre').value = producto.nombre;
+            document.getElementById('prod-desc').value = producto.descripcion || '';
+            document.getElementById('prod-precio').value = producto.precio;
+            document.getElementById('prod-imagen').value = producto.imagenUrl || '';
+            document.getElementById('prod-marca').value = producto.marcaId;
+            document.getElementById('prod-categoria').value = producto.categoriaId;
+            document.getElementById('producto-title').textContent = 'Editar Producto';
+            document.getElementById('prod-cancel').style.display = 'inline-block';
+        }
+
+        function cancelarProducto() {
+            document.getElementById('prod-id').value = '';
+            document.getElementById('prod-nombre').value = '';
+            document.getElementById('prod-desc').value = '';
+            document.getElementById('prod-precio').value = '';
+            document.getElementById('prod-imagen').value = '';
+            document.getElementById('producto-title').textContent = 'Crear Producto';
+            document.getElementById('prod-cancel').style.display = 'none';
+        }
+
+        async function guardarProducto() {
+            const id = document.getElementById('prod-id').value;
+            const nombre = document.getElementById('prod-nombre').value;
+            const descripcion = document.getElementById('prod-desc').value;
+            const precio = parseFloat(document.getElementById('prod-precio').value);
+            const imagenUrl = document.getElementById('prod-imagen').value;
+            const marcaId = parseInt(document.getElementById('prod-marca').value);
+            const categoriaId = parseInt(document.getElementById('prod-categoria').value);
+            
+            const url = id ? `${API}/productos/${id}` : `${API}/productos`;
+            const method = id ? 'PUT' : 'POST';
+            
+            await fetch(url, {
+                method: method,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre, descripcion, precio, imagenUrl, marcaId, categoriaId})
+            });
+            
+            cancelarProducto();
+            cargarProductos();
+        }
+
+        async function eliminarProducto(id) {
+            if(confirm('¿Eliminar este producto?')) {
+                await fetch(`${API}/productos/${id}`, {method: 'DELETE'});
+                cargarProductos();
+            }
+        }
+
+        cargarMarcas();
+    </script>
+</body>
+</html>
